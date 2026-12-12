@@ -113,7 +113,7 @@ with aba_cliente:
               f"*Serviço:* {servico}\n"
               f"*Data:* {data_formatada} às {horario}"
           )
-          link_wa = f"https://wa.me{WHATSAPP_BARBEARIA}?text={urllib.parse.quote(mensagem)}"
+          link_wa = f"https://wa.me/{WHATSAPP_BARBEARIA}?text={urllib.parse.quote(mensagem)}"
 
           st.link_button(
               "📲 Enviar comprovante no WhatsApp",
@@ -178,7 +178,7 @@ with aba_barbeiro:
           f"hoje às {dados_sel['horario']} com {dados_sel['barbeiro']}."
       )
       link_cliente = (
-          f"https://wa.me{tel_limpo}?text={urllib.parse.quote(msg_lembrete)}"
+          f"https://wa.me/{tel_limpo}?text={urllib.parse.quote(msg_lembrete)}"
       )
 
       c_wa, c_del = st.columns(2)
