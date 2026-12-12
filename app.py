@@ -15,7 +15,7 @@ WHATSAPP_BARBEARIA = "5511910821946"  # DDI + DDD + Número (somente números)
 # --- CONEXÃO COM SUPABASE ---
 @st.cache_resource
 def init_supabase() -> Client:
-  url = st.secrets["https://sfosalbkmjzfadhklqsc.supabase.co"]
+  url = st.secrets["https://supabase.co"]
   key = st.secrets["sb_publishable_9lxPexctHW—nz5GewlxuA_w3fMCaL0"]
   return create_client(url, key)
 
