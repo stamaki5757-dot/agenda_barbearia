@@ -171,15 +171,18 @@ else:
                 st.write("**Gerenciar / Avisar Cliente**")
     
                 opcoes = df_agenda.apply(
-                    lambda r: (
-                        f"ID {r['id']} - {r['data']} às {r['horario']} ({r['cliente']})"
-                    ),
+                    lambda r: f"{r['data']} às {r['horario']} - {r['cliente']} ({r['barbeiro']})",
                     axis=1,
                 ).tolist()
-    
-                selecionado = st.selectbox("Selecione o agendamento", opcoes)
-                id_sel = int(selecionado.split(" - ")[0].replace("ID ", ""))
-                dados_sel = df_agenda[df_agenda["id"] == id_sel].iloc[0]
+
+                indice_sel = st.selectbox(
+                    "Selecione o agendamento",
+                    range(len(opcoes)),
+                    format_func=lambda i: opcoes[i],
+                )
+                dados_sel = df_agenda.iloc[indice_sel]
+                id_sel = int(dados_sel["id"])
+
     
                 tel_limpo = "".join(filter(str.isdigit, str(dados_sel["telefone"])))
                 if not tel_limpo.startswith("55"):
