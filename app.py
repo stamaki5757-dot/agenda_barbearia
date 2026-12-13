@@ -158,14 +158,39 @@ else:
             if df_agenda.empty:
                 st.info(f"Nenhum horário marcado para {filtro_barbeiro}.")
             else:
-                df_agenda = df_agenda.sort_values(by=["data", "horario"])
-                st.dataframe(
-                    df_agenda[
-                        ["data", "horario", "barbeiro", "cliente", "servico"]
-                    ],
-                    use_container_width=True,
-                    hide_index=True,
-                )
+                                df_agenda = df_agenda.sort_values(by=["data", "horario"])
+
+                # Converte a data de AAAA-MM-DD para DD/MM/AAAA
+                df_agenda["data_br"] = pd.to_datetime(
+                    df_agenda["data"]
+                ).dt.strftime("%d/%m/%Y")
+
+                # --- EXIBIÇÃO AGRUPADA POR DATA COM SEPARAÇÃO DISCRETA ---
+                for data_dia, grupo in df_agenda.groupby("data_br", sort=False):
+                    st.markdown(f"**📅 {data_dia}**")
+                    st.dataframe(
+                        grupo[["horario", "barbeiro", "cliente", "servico"]].rename(
+                            columns={
+                                "horario": "Horário",
+                                "barbeiro": "Profissional",
+                                "cliente": "Cliente",
+                                "servico": "Serviço",
+                            }
+                        ),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                    st.divider()
+
+                st.write("**Gerenciar / Avisar Cliente**")
+
+                opcoes = df_agenda.apply(
+                    lambda r: (
+                        f"{r['data_br']} às {r['horario']} - {r['cliente']} ({r['barbeiro']})"
+                    ),
+                    axis=1,
+                ).tolist()
+
    
                 st.divider()
                 st.write("**Gerenciar / Avisar Cliente**")
