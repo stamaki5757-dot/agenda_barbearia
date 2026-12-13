@@ -158,8 +158,7 @@ else:
             if df_agenda.empty:
                 st.info(f"Nenhum horário marcado para {filtro_barbeiro}.")
             else:
-                                df_agenda = df_agenda.sort_values(by=["data", "horario"])
-
+                df_agenda = df_agenda.sort_values(by=["data", "horario"])
                 # Converte a data de AAAA-MM-DD para DD/MM/AAAA
                 df_agenda["data_br"] = pd.to_datetime(
                     df_agenda["data"]
