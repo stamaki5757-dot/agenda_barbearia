@@ -161,12 +161,12 @@ else:
                 df_agenda = df_agenda.sort_values(by=["data", "horario"])
                 st.dataframe(
                     df_agenda[
-                        ["id", "data", "horario", "barbeiro", "cliente", "servico"]
+                        ["data", "horario", "barbeiro", "cliente", "servico"]
                     ],
                     use_container_width=True,
                     hide_index=True,
                 )
-    
+   
                 st.divider()
                 st.write("**Gerenciar / Avisar Cliente**")
     
