@@ -52,9 +52,6 @@ def salvar_agendamento(data, horario, cliente, telefone, servico, barbeiro):
 def cancelar_agendamento(id_agendamento):
   supabase.table("agendamentos").delete().eq("id", id_agendamento).execute()
 
-
-#---------------------------------------------------------------------------------------------
-#---------------------------------------------------------------------------------------------
 # --- INTERFACE ---
 st.title("✂️ Barbearia - Agendamento")
 
