@@ -134,75 +134,75 @@ else:
                 st.rerun()
             else:
                 st.error("Senha incorreta.")
-        else:
-        col1, col2 = st.columns([3, 1])
-        col1.subheader("Agenda Confirmada")
-        if col2.button("Sair"):
-            st.session_state.logado = False
-            st.rerun()
+    else:
+    col1, col2 = st.columns([3, 1])
+    col1.subheader("Agenda Confirmada")
+    if col2.button("Sair"):
+        st.session_state.logado = False
+        st.rerun()
 
-        df_agenda = carregar_dados()
+    df_agenda = carregar_dados()
+
+    if df_agenda.empty:
+        st.info("Nenhum horário marcado no momento.")
+    else:
+        # --- NOVO FILTRO POR BARBEIRO ---
+        filtro_barbeiro = st.selectbox(
+            "Filtrar por Profissional",
+            ["Todos", "João", "Carlos", "Marcos"],
+        )
+
+        if filtro_barbeiro != "Todos":
+            df_agenda = df_agenda[df_agenda["barbeiro"] == filtro_barbeiro]
 
         if df_agenda.empty:
-            st.info("Nenhum horário marcado no momento.")
+            st.info(f"Nenhum horário marcado para {filtro_barbeiro}.")
         else:
-            # --- NOVO FILTRO POR BARBEIRO ---
-            filtro_barbeiro = st.selectbox(
-                "Filtrar por Profissional",
-                ["Todos", "João", "Carlos", "Marcos"],
+            df_agenda = df_agenda.sort_values(by=["data", "horario"])
+            st.dataframe(
+                df_agenda[
+                    ["id", "data", "horario", "barbeiro", "cliente", "servico"]
+                ],
+                use_container_width=True,
+                hide_index=True,
             )
 
-            if filtro_barbeiro != "Todos":
-                df_agenda = df_agenda[df_agenda["barbeiro"] == filtro_barbeiro]
+            st.divider()
+            st.write("**Gerenciar / Avisar Cliente**")
 
-            if df_agenda.empty:
-                st.info(f"Nenhum horário marcado para {filtro_barbeiro}.")
-            else:
-                df_agenda = df_agenda.sort_values(by=["data", "horario"])
-                st.dataframe(
-                    df_agenda[
-                        ["id", "data", "horario", "barbeiro", "cliente", "servico"]
-                    ],
-                    use_container_width=True,
-                    hide_index=True,
-                )
+            opcoes = df_agenda.apply(
+                lambda r: (
+                    f"ID {r['id']} - {r['data']} às {r['horario']} ({r['cliente']})"
+                ),
+                axis=1,
+            ).tolist()
 
-                st.divider()
-                st.write("**Gerenciar / Avisar Cliente**")
+            selecionado = st.selectbox("Selecione o agendamento", opcoes)
+            id_sel = int(selecionado.split(" - ")[0].replace("ID ", ""))
+            dados_sel = df_agenda[df_agenda["id"] == id_sel].iloc[0]
 
-                opcoes = df_agenda.apply(
-                    lambda r: (
-                        f"ID {r['id']} - {r['data']} às {r['horario']} ({r['cliente']})"
-                    ),
-                    axis=1,
-                ).tolist()
+            tel_limpo = "".join(filter(str.isdigit, str(dados_sel["telefone"])))
+            if not tel_limpo.startswith("55"):
+                tel_limpo = "55" + tel_limpo
 
-                selecionado = st.selectbox("Selecione o agendamento", opcoes)
-                id_sel = int(selecionado.split(" - ")[0].replace("ID ", ""))
-                dados_sel = df_agenda[df_agenda["id"] == id_sel].iloc[0]
+            msg_lembrete = (
+                f"Olá {dados_sel['cliente']}! Passando para confirmar seu horário "
+                f"hoje às {dados_sel['horario']} com {dados_sel['barbeiro']}."
+            )
+            link_cliente = (
+                f"https://wa.me{tel_limpo}?text={urllib.parse.quote(msg_lembrete)}"
+            )
 
-                tel_limpo = "".join(filter(str.isdigit, str(dados_sel["telefone"])))
-                if not tel_limpo.startswith("55"):
-                    tel_limpo = "55" + tel_limpo
+            c_wa, c_del = st.columns(2)
+            c_wa.link_button(
+                "💬 Chamar Cliente no WhatsApp",
+                link_cliente,
+                use_container_width=True,
+            )
 
-                msg_lembrete = (
-                    f"Olá {dados_sel['cliente']}! Passando para confirmar seu horário "
-                    f"hoje às {dados_sel['horario']} com {dados_sel['barbeiro']}."
-                )
-                link_cliente = (
-                    f"https://wa.me{tel_limpo}?text={urllib.parse.quote(msg_lembrete)}"
-                )
-
-                c_wa, c_del = st.columns(2)
-                c_wa.link_button(
-                    "💬 Chamar Cliente no WhatsApp",
-                    link_cliente,
-                    use_container_width=True,
-                )
-
-                if c_del.button(
-                    "❌ Cancelar Horário", type="primary", use_container_width=True
-                ):
-                    cancelar_agendamento(id_sel)
-                    st.success("Horário removido e liberado na agenda!")
-                    st.rerun()
+            if c_del.button(
+                "❌ Cancelar Horário", type="primary", use_container_width=True
+            ):
+                cancelar_agendamento(id_sel)
+                st.success("Horário removido e liberado na agenda!")
+                st.rerun()
