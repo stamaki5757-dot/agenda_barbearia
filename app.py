@@ -3,6 +3,9 @@ import urllib.parse
 import pandas as pd
 import streamlit as st
 from supabase import Client, create_client
+from zoneinfo import ZoneInfo
+
+
 
 st.set_page_config(
     page_title="Agendamento Barbearia", page_icon="✂️", layout="centered"
@@ -142,7 +145,21 @@ else:
             st.rerun()
     
         df_agenda = carregar_dados()
-    
+        
+        # --- OCULTAR DATAS PASSADAS (HORÁRIO DE BRASÍLIA) ---
+        hoje_str = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
+        if not df_agenda.empty:
+            df_agenda = df_agenda[df_agenda["data"] >= hoje_str]
+
+        if df_agenda.empty:
+            st.info("Nenhum horário marcado de hoje em diante.")
+        else:
+            # --- FILTRO POR BARBEIRO ---
+            filtro_barbeiro = st.selectbox(
+                "Filtrar por Profissional",
+                ["Todos", "João", "Carlos", "Marcos"],
+            )
+
         if df_agenda.empty:
             st.info("Nenhum horário marcado no momento.")
         else:
