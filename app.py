@@ -137,116 +137,99 @@ else:
                 st.rerun()
             else:
                 st.error("Senha incorreta.")
-    else:
-        col1, col2 = st.columns([3, 1])
-        col1.subheader("Agenda Confirmada")
-        if col2.button("Sair"):
-            st.session_state.logado = False
-            st.rerun()
-    
-        df_agenda = carregar_dados()
-        
-        # --- OCULTAR DATAS PASSADAS (HORÁRIO DE BRASÍLIA) ---
-        hoje_str = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
-        if not df_agenda.empty:
-            df_agenda = df_agenda[df_agenda["data"] >= hoje_str]
-
-        if df_agenda.empty:
-            st.info("Nenhum horário marcado de hoje em diante.")
         else:
-            # --- FILTRO POR BARBEIRO ---
-            filtro_barbeiro = st.selectbox(
-                "Filtrar por Profissional",
-                ["Todos", "João", "Carlos", "Marcos"],
-            )
-
-        if df_agenda.empty:
-            st.info("Nenhum horário marcado no momento.")
-        else:
-            # --- NOVO FILTRO POR BARBEIRO ---
-            filtro_barbeiro = st.selectbox(
-                "Filtrar por Profissional",
-                ["Todos", "João", "Carlos", "Marcos"],
-            )
+            col1, col2 = st.columns([3, 1])
+            col1.subheader("Agenda Confirmada")
+            if col2.button("Sair"):
+                st.session_state.logado = False
+                st.rerun()
     
-            if filtro_barbeiro != "Todos":
-                df_agenda = df_agenda[df_agenda["barbeiro"] == filtro_barbeiro]
+            df_agenda = carregar_dados()
+    
+            # --- OCULTAR DATAS PASSADAS (HORÁRIO DE BRASÍLIA) ---
+            hoje_str = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
+            if not df_agenda.empty:
+                df_agenda = df_agenda[df_agenda["data"] >= hoje_str]
     
             if df_agenda.empty:
-                st.info(f"Nenhum horário marcado para {filtro_barbeiro}.")
+                st.info("Nenhum horário marcado de hoje em diante.")
             else:
-                df_agenda = df_agenda.sort_values(by=["data", "horario"])
-                # Converte a data de AAAA-MM-DD para DD/MM/AAAA
-                df_agenda["data_br"] = pd.to_datetime(
-                    df_agenda["data"]
-                ).dt.strftime("%d/%m/%Y")
-
-                # --- EXIBIÇÃO AGRUPADA POR DATA COM SEPARAÇÃO DISCRETA ---
-                for data_dia, grupo in df_agenda.groupby("data_br", sort=False):
-                    st.markdown(f"**📅 {data_dia}**")
-                    st.dataframe(
-                        grupo[["horario", "barbeiro", "cliente", "servico"]].rename(
-                            columns={
-                                "horario": "Horário",
-                                "barbeiro": "Profissional",
-                                "cliente": "Cliente",
-                                "servico": "Serviço",
-                            }
+                # --- FILTRO POR BARBEIRO ---
+                filtro_barbeiro = st.selectbox(
+                    "Filtrar por Profissional",
+                    ["Todos", "João", "Carlos", "Marcos"],
+                    key="filtro_profissional_admin",
+                )
+    
+                if filtro_barbeiro != "Todos":
+                    df_agenda = df_agenda[df_agenda["barbeiro"] == filtro_barbeiro]
+    
+                if df_agenda.empty:
+                    st.info(f"Nenhum horário marcado para {filtro_barbeiro}.")
+                else:
+                    df_agenda = df_agenda.sort_values(by=["data", "horario"])
+    
+                    # Converte a data de AAAA-MM-DD para DD/MM/AAAA
+                    df_agenda["data_br"] = pd.to_datetime(
+                        df_agenda["data"]
+                    ).dt.strftime("%d/%m/%Y")
+    
+                    # --- EXIBIÇÃO AGRUPADA POR DATA COM SEPARAÇÃO DISCRETA ---
+                    for data_dia, grupo in df_agenda.groupby("data_br", sort=False):
+                        st.markdown(f"**📅 {data_dia}**")
+                        st.dataframe(
+                            grupo[["horario", "barbeiro", "cliente", "servico"]].rename(
+                                columns={
+                                    "horario": "Horário",
+                                    "barbeiro": "Profissional",
+                                    "cliente": "Cliente",
+                                    "servico": "Serviço",
+                                }
+                            ),
+                            use_container_width=True,
+                            hide_index=True,
+                        )
+                        st.divider()
+    
+                    st.write("**Gerenciar / Avisar Cliente**")
+    
+                    opcoes = df_agenda.apply(
+                        lambda r: (
+                            f"{r['data_br']} às {r['horario']} - {r['cliente']} ({r['barbeiro']})"
                         ),
-                        use_container_width=True,
-                        hide_index=True,
+                        axis=1,
+                    ).tolist()
+    
+                    indice_sel = st.selectbox(
+                        "Selecione o agendamento",
+                        range(len(opcoes)),
+                        format_func=lambda i: opcoes[i],
                     )
-                    st.divider()
-
-                st.write("**Gerenciar / Avisar Cliente**")
-
-                opcoes = df_agenda.apply(
-                    lambda r: (
-                        f"{r['data_br']} às {r['horario']} - {r['cliente']} ({r['barbeiro']})"
-                    ),
-                    axis=1,
-                ).tolist()
-
-   
-                st.divider()
-                st.write("**Gerenciar / Avisar Cliente**")
+                    dados_sel = df_agenda.iloc[indice_sel]
+                    id_sel = int(dados_sel["id"])
     
-                opcoes = df_agenda.apply(
-                    lambda r: f"{r['data']} às {r['horario']} - {r['cliente']} ({r['barbeiro']})",
-                    axis=1,
-                ).tolist()
-
-                indice_sel = st.selectbox(
-                    "Selecione o agendamento",
-                    range(len(opcoes)),
-                    format_func=lambda i: opcoes[i],
-                )
-                dados_sel = df_agenda.iloc[indice_sel]
-                id_sel = int(dados_sel["id"])
-
+                    tel_limpo = "".join(filter(str.isdigit, str(dados_sel["telefone"])))
+                    if not tel_limpo.startswith("55"):
+                        tel_limpo = "55" + tel_limpo
     
-                tel_limpo = "".join(filter(str.isdigit, str(dados_sel["telefone"])))
-                if not tel_limpo.startswith("55"):
-                    tel_limpo = "55" + tel_limpo
+                    msg_lembrete = (
+                        f"Olá {dados_sel['cliente']}! Passando para confirmar seu horário "
+                        f"hoje às {dados_sel['horario']} com {dados_sel['barbeiro']}."
+                    )
+                    link_cliente = (
+                        f"https://wa.me{tel_limpo}?text={urllib.parse.quote(msg_lembrete)}"
+                    )
     
-                msg_lembrete = (
-                    f"Olá {dados_sel['cliente']}! Passando para confirmar seu horário "
-                    f"hoje às {dados_sel['horario']} com {dados_sel['barbeiro']}."
-                )
-                link_cliente = (
-                    f"https://wa.me{tel_limpo}?text={urllib.parse.quote(msg_lembrete)}"
-                )
+                    c_wa, c_del = st.columns(2)
+                    c_wa.link_button(
+                        "💬 Chamar Cliente no WhatsApp",
+                        link_cliente,
+                        use_container_width=True,
+                    )
     
-                c_wa, c_del = st.columns(2)
-                c_wa.link_button(
-                    "💬 Chamar Cliente no WhatsApp",
-                    link_cliente,
-                    use_container_width=True,
-                )
-    
-                if c_del.button(
-                    "❌ Cancelar Horário", type="primary", use_container_width=True
-                ):
-                    cancelar_agendamento(id_sel)
-                    st.success("Horário removido e liberado na agenda!")
-                    st.rerun()
+                    if c_del.button(
+                        "❌ Cancelar Horário", type="primary", use_container_width=True
+                    ):
+                        cancelar_agendamento(id_sel)
+                        st.success("Horário removido e liberado na agenda!")
+                        st.rerun()
