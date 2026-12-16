@@ -4,6 +4,11 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 from supabase import Client, create_client
+import time
+import re
+from datetime import date
+from native_date import native_date_input
+
 
 st.set_page_config(
     page_title="Agendamento Barbearia", page_icon="✂️", layout="centered"
@@ -61,19 +66,34 @@ def cancelar_agendamento(id_agendamento):
 
 
 # --- INTERFACE ------------------------------------------------------------------------------------------------------------------------------
-st.title("✂️ Barbearia - Agendamento")
+
+st.markdown("#### ✂️ Agendamento ####")
 
 # Verifica se "?admin=1" está na URL
 modo_barbeiro = st.query_params.get("admin") == "1"
 
 if not modo_barbeiro:
-  # === TELA EXCLUSIVA DO CLIENTE (ACESSO PADRÃO) ===
+
+  # --- Cole a partir daqui no lugar do seu bloco de agendamento ---
+
+  if "comprovante_wa" not in st.session_state:
+    st.session_state.comprovante_wa = None
+
+  # Limpa os campos de texto se o agendamento anterior deu certo
+  if st.session_state.get("limpar_campos"):
+    st.session_state.input_cliente = ""
+    st.session_state.input_telefone = ""
+    st.session_state.limpar_campos = False
+
   barbeiro = st.selectbox("Escolha o Profissional", ["João", "Carlos", "Marcos"])
   servico = st.selectbox(
       "Serviço",
       ["Corte (R$ 40)", "Barba (R$ 30)", "Corte + Barba (R$ 60)"],
   )
-  data = st.date_input("Data", min_value=datetime.today())
+
+  data = native_date_input(
+      "Data", value=date.today(), min_value=date.today()
+  )
 
   df_atual = carregar_dados()
   todos_horarios = [
@@ -99,39 +119,219 @@ if not modo_barbeiro:
   if not horarios_livres:
     st.warning("Sem horários disponíveis para este profissional nesta data.")
   else:
-    with st.form("form_agendamento", clear_on_submit=True):
+    with st.form("form_agendamento", clear_on_submit=False):
       horario = st.selectbox("Horários disponíveis", horarios_livres)
-      cliente = st.text_input("Seu Nome")
-      telefone = st.text_input("Seu WhatsApp (com DDD)")
+      cliente = st.text_input(
+          "Seu Nome", placeholder="Ex: João Silva", key="input_cliente"
+      )
+      telefone = st.text_input(
+          "Seu WhatsApp (com DDD)",
+          placeholder="Ex: (11) 99999-8888",
+          max_chars=15,
+          key="input_telefone",
+      )
 
       confirmar = st.form_submit_button("Confirmar Agendamento")
 
       if confirmar:
-        if not cliente.strip() or not telefone.strip():
-          st.error("Por favor, preencha seu nome e WhatsApp.")
-        else:
-          salvar_agendamento(data, horario, cliente, telefone, servico, barbeiro)
-          data_formatada = data.strftime("%d/%m/%Y")
-          st.success(f"Agendado para {data_formatada} às {horario}!")
+        tel_limpo = re.sub(r"\D", "", telefone)
 
-          mensagem = (
-              "Olá! Acabei de agendar um horário:\n"
-              f"*Cliente:* {cliente}\n"
-              f"*Profissional:* {barbeiro}\n"
-              f"*Serviço:* {servico}\n"
-              f"*Data:* {data_formatada} às {horario}"
+        if data < date.today():
+          st.error("Selecione uma data válida (a partir de hoje).")
+        elif not cliente.strip():
+          st.error("Por favor, preencha seu nome.")
+        elif len(tel_limpo) != 11:
+          st.error(
+              "Digite um WhatsApp válido com DDD (11 números, ex: 11999998888)."
           )
-          link_wa = f"https://wa.me/{WHATSAPP_BARBEARIA}?text={urllib.parse.quote(mensagem)}"
+        else:
+            salvar_agendamento(data, horario, cliente.strip(), tel_limpo, servico, barbeiro)          
+            data_formatada = data.strftime("%d/%m/%Y")
+            st.success(f"Agendado para {data_formatada} às {horario}!")
+            mensagem = (
+                "Olá! Acabei de agendar um horário:\n"
+                f"*Cliente:* {cliente}\n"
+                f"*Profissional:* {barbeiro}\n"
+                f"*Serviço:* {servico}\n"
+                f"*Data:* {data_formatada} às {horario}"
+            )
+            
+            link_wa = f"https://wa.me/{WHATSAPP_BARBEARIA}?text={urllib.parse.quote(mensagem)}"
 
+            st.session_state.comprovante_wa = {
+                "texto": f"Agendado para {data_formatada} às {horario}!",
+                "link": link_wa,
+            }
+            st.session_state.limpar_campos = True
+            st.rerun()
+            
+    st.html(
+        """
+        <style>
+        [data-testid="stDateInput"] div[data-baseweb="input"] {
+            position: relative !important;
+            cursor: pointer !important;
+        }
+        /* Camada transparente que absorve o toque do dedo no Android sem acionar o input */
+        .date-touch-shield {
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            background: transparent;
+            cursor: pointer;
+        }
+        </style>
+
+        <script>
+        (function() {
+            if (window._formAndroidFixApplied) return;
+            window._formAndroidFixApplied = true;
+
+            // Bloqueia qualquer tentativa programática do React/BaseWeb de focar no input de data
+            const originalFocus = HTMLInputElement.prototype.focus;
+            HTMLInputElement.prototype.focus = function(options) {
+                if (this.closest && this.closest('[data-testid="stDateInput"]')) {
+                    return; 
+                }
+                return originalFocus.apply(this, arguments);
+            };
+
+            function setNativeValue(element, value) {
+                const lastValue = element.value;
+                if (lastValue === value) return;
+                const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+                nativeSetter.call(element, value);
+                const event = new Event('input', { bubbles: true });
+                event.simulated = true;
+                element.dispatchEvent(event);
+            }
+
+            function formatarTelefone(valor) {
+                let v = valor.replace(/\\D/g, '').slice(0, 11);
+                if (v.length > 7) return v.replace(/^(\\d{2})(\\d{5})(\\d{1,4}).*/, '($1) $2-$3');
+                if (v.length > 2) return v.replace(/^(\\d{2})(\\d{1,5})/, '($1) $2');
+                if (v.length > 0) return v.replace(/^(\\d{1,2})/, '($1');
+                return v;
+            }
+
+            function aplicarControles() {
+                // 1. Escudo de toque sobre o st.date_input (impede o Android de abrir teclado numérico)
+                document.querySelectorAll('[data-testid="stDateInput"] div[data-baseweb="input"]').forEach(box => {
+                    const inp = box.querySelector('input');
+                    if (inp) {
+                        inp.setAttribute('inputmode', 'none');
+                        inp.setAttribute('readonly', 'readonly');
+                        inp.setAttribute('tabindex', '-1');
+                    }
+
+                    if (!box.querySelector('.date-touch-shield')) {
+                        const shield = document.createElement('div');
+                        shield.className = 'date-touch-shield';
+                        
+                        shield.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            
+                            // Fecha o teclado caso estivesse aberto em outro campo (ex: WhatsApp)
+                            if (document.activeElement && document.activeElement.blur) {
+                                document.activeElement.blur();
+                            }
+
+                            // Abre o calendário clicando no container interno sem focar o input
+                            if (inp) {
+                                inp.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+                            }
+                        });
+
+                        box.appendChild(shield);
+                    }
+                });
+
+                // 2. Navegação Enter no Nome
+                const inputNome = document.querySelector('input[aria-label="Seu Nome"]');
+                if (inputNome && !inputNome.dataset.enterNav) {
+                    inputNome.dataset.enterNav = 'true';
+                    inputNome.setAttribute('enterkeyhint', 'next');
+                    inputNome.addEventListener('keydown', function(e) {
+                        if (e.key === 'Enter' || e.keyCode === 13) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const w = document.querySelector('input[aria-label="Seu WhatsApp (com DDD)"]');
+                            if (w) originalFocus.call(w);
+                        }
+                    }, true);
+                }
+
+                // 3. Máscara e navegação no WhatsApp
+                const inputWhats = document.querySelector('input[aria-label="Seu WhatsApp (com DDD)"]');
+                if (inputWhats && !inputWhats.dataset.masked) {
+                    inputWhats.dataset.masked = 'true';
+                    inputWhats.setAttribute('inputmode', 'tel');
+                    inputWhats.setAttribute('enterkeyhint', 'done');
+
+                    inputWhats.addEventListener('keydown', function(e) {
+                        if (e.key === 'Enter' || e.keyCode === 13) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            inputWhats.blur();
+                            const form = inputWhats.closest('[data-testid="stForm"]');
+                            if (form) {
+                                const btn = form.querySelector('[data-testid="stFormSubmitButton"] button') || 
+                                            Array.from(form.querySelectorAll('button')).find(b => b.textContent.includes('Confirmar'));
+                                if (btn) btn.focus();
+                            }
+                        }
+                    }, true);
+
+                    inputWhats.addEventListener('beforeinput', function(e) {
+                        if (e.inputType === 'deleteContentBackward') {
+                            const val = e.target.value;
+                            if (e.target.selectionStart === val.length && /\\D$/.test(val)) {
+                                e.preventDefault();
+                                const digits = val.replace(/\\D/g, '').slice(0, -1);
+                                setNativeValue(e.target, formatarTelefone(digits));
+                            }
+                        }
+                    });
+
+                    inputWhats.addEventListener('input', function(e) {
+                        if (e.simulated) return;
+                        setNativeValue(e.target, formatarTelefone(e.target.value));
+                    });
+                }
+            }
+
+            aplicarControles();
+            const obs = new MutationObserver(aplicarControles);
+            obs.observe(document.body, { childList: true, subtree: true });
+        })();
+        </script>
+        """,
+        unsafe_allow_javascript=True,
+    )
+
+  # Exibe o sucesso, o botão do WhatsApp e o botão de novo agendamento na mesma linha
+  comp = st.session_state.get("comprovante_wa")
+  if comp is not None:
+      col_msg, col_wa, col_novo = st.columns([2, 1.3, 1], vertical_alignment="center")
+      
+      with col_msg:
+          st.success(comp["texto"])
+          
+      with col_wa:
           st.link_button(
-              "📲 Enviar comprovante no WhatsApp",
-              link_wa,
+              "📲 Enviar comprovante",
+              comp["link"],
               use_container_width=True,
           )
+          
+      with col_novo:
+          if st.button("🔄 Novo agendamento", use_container_width=True):
+              st.session_state.comprovante_wa = None
+              st.rerun()
 
 else:
-  # === TELA EXCLUSIVA DO BARBEIRO (?admin=1) ===
-  st.subheader("Área Restrita do Barbeiro")
+# === TELA EXCLUSIVA DO BARBEIRO (?admin=1) =================================================================================================
 
   if "logado" not in st.session_state:
     st.session_state.logado = False
@@ -145,30 +345,10 @@ else:
       else:
         st.error("Senha incorreta.")
   else:
-    col1, col2 = st.columns([3, 1])
-    col1.subheader("Agenda Confirmada")
-    if col2.button("Sair", use_container_width=True):
-      st.session_state.logado = False
-      st.rerun()
 
     df_completo = carregar_dados()
 
-    # --- BOTÃO DE BACKUP COMPLETO EM CSV (ANTES DOS FILTROS) ---
-    if not df_completo.empty:
-      df_export = df_completo.sort_values(by=["data", "horario"])
-      csv_bytes = df_export.to_csv(index=False, sep=";").encode("utf-8-sig")
-      nome_arquivo = f"backup_agendamentos_{datetime.now(ZoneInfo('America/Sao_Paulo')).strftime('%Y%m%d_%H%M')}.csv"
-
-      st.download_button(
-          label="📥 Baixar Backup Completo (CSV)",
-          data=csv_bytes,
-          file_name=nome_arquivo,
-          mime="text/csv",
-          use_container_width=True,
-      )
-      st.divider()
-
-    # --- OCULTAR DATAS PASSADAS NA TELA (HORÁRIO DE BRASÍLIA) ---
+      # --- OCULTAR DATAS PASSADAS NA TELA (HORÁRIO DE BRASÍLIA) ---
     hoje_str = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
     df_agenda = df_completo.copy()
     if not df_agenda.empty:
@@ -179,12 +359,12 @@ else:
     else:
       # --- FILTRO POR BARBEIRO ---
       filtro_barbeiro = st.selectbox(
-          "Filtrar por Profissional",
-          ["Todos", "João", "Carlos", "Marcos"],
+          "Selecione o Profissional:",
+          [" ", "João", "Carlos", "Marcos"],
           key="filtro_profissional_admin",
       )
 
-      if filtro_barbeiro != "Todos":
+      if filtro_barbeiro != "":
         df_agenda = df_agenda[df_agenda["barbeiro"] == filtro_barbeiro]
 
       if df_agenda.empty:
@@ -197,28 +377,12 @@ else:
             "%d/%m/%Y"
         )
 
-        # --- EXIBIÇÃO AGRUPADA POR DATA COM SEPARAÇÃO DISCRETA ---
-        for data_dia, grupo in df_agenda.groupby("data_br", sort=False):
-          st.markdown(f"**📅 {data_dia}**")
-          st.dataframe(
-              grupo[["horario", "barbeiro", "cliente", "servico"]].rename(
-                  columns={
-                      "horario": "Horário",
-                      "barbeiro": "Profissional",
-                      "cliente": "Cliente",
-                      "servico": "Serviço",
-                  }
-              ),
-              use_container_width=True,
-              hide_index=True,
-          )
-          st.divider()
-
-        st.write("**Gerenciar / Avisar Cliente**")
-
+    #=============================================================================================================================
+        st.markdown('')
+        #st.write("***Gerenciar / Avisar Cliente***")
         opcoes = df_agenda.apply(
             lambda r: (
-                f"{r['data_br']} às {r['horario']} - {r['cliente']} ({r['barbeiro']})"
+                f"{r['data_br']} às {r['horario']} - {r['cliente']}"
             ),
             axis=1,
         ).tolist()
@@ -245,12 +409,46 @@ else:
         c_wa.link_button(
             "💬 Chamar Cliente no WhatsApp",
             link_cliente,
-            use_container_width=True,
+            width='stretch',
         )
 
         if c_del.button(
-            "❌ Cancelar Horário", type="primary", use_container_width=True
+            "❌ Cancelar Horário", type="primary", width='stretch'
         ):
           cancelar_agendamento(id_sel)
           st.success("Agendamento cancelado!")
+          time.sleep(2.5)  # Pausa por 2.5 segundos para você ler a mensagem
           st.rerun()
+        st.markdown('')
+
+    #=============================================================================================================================
+        # --- EXIBIÇÃO AGRUPADA POR DATA COM SEPARAÇÃO DISCRETA ---
+        for data_dia, grupo in df_agenda.groupby("data_br", sort=False):
+          st.markdown(f"***📅 {data_dia}***")
+          st.dataframe(
+              grupo[["horario",  "cliente", "servico"]].rename(
+                  columns={
+                      "horario": "Horário",
+                      #"barbeiro": "Profissional",
+                      "cliente": "Cliente",
+                      "servico": "Serviço",
+                  }
+              ),
+              width='stretch',
+              hide_index=True,
+          )
+    #=============================================================================================================================
+    st.divider()    
+    # --- BOTÃO DE BACKUP COMPLETO EM CSV (ANTES DOS FILTROS) ---
+    if not df_completo.empty:
+      df_export = df_completo.sort_values(by=["data", "horario"])
+      csv_bytes = df_export.to_csv(index=False, sep=";").encode("utf-8-sig")
+      nome_arquivo = f"backup_agendamentos_{datetime.now(ZoneInfo('America/Sao_Paulo')).strftime('%Y%m%d_%H%M')}.csv"
+
+      st.download_button(
+          label="📥 Baixar Backup Completo (CSV)",
+          data=csv_bytes,
+          file_name=nome_arquivo,
+          mime="text/csv",
+          width='stretch',
+      )
