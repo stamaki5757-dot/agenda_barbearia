@@ -360,7 +360,7 @@ else:
       # --- FILTRO POR BARBEIRO ---
       filtro_barbeiro = st.selectbox(
           "Selecione o Profissional:",
-          [" ", "João", "Carlos", "Marcos"],
+          [" ", "João", "Verônica"],
           key="filtro_profissional_admin",
       )
 
