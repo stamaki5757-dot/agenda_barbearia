@@ -16,7 +16,7 @@ st.set_page_config(
 
 # --- CONFIGURAÇÕES ---
 SENHA_BARBEIRO = "admin123"
-WHATSAPP_BARBEARIA = "5511910821946"  # DDI + DDD + Número (somente números)
+WHATSAPP_BARBEARIA = "5511"  # DDI + DDD + Número (somente números)
 
 
 # --- CONEXÃO COM SUPABASE ---
@@ -85,7 +85,7 @@ if not modo_barbeiro:
     st.session_state.input_telefone = ""
     st.session_state.limpar_campos = False
 
-  barbeiro = st.selectbox("Escolha o Profissional", ["João", "Carlos", "Marcos"])
+  barbeiro = st.selectbox("Escolha o Profissional", ["João", "Verônica"])
   servico = st.selectbox(
       "Serviço",
       ["Corte (R$ 40)", "Barba (R$ 30)", "Corte + Barba (R$ 60)"],
