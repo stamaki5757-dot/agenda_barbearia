@@ -76,13 +76,12 @@ def cancelar_agendamento(id_agendamento):
 
 # --- INTERFACE ------------------------------------------------------------------------------------------------------------------------------
 
-st.markdown("#### ✂️ Agendamento ####")
-
 # Verifica se "?admin=1" está na URL
 modo_profissional = st.query_params.get("admin") == "1"
 
 if not modo_profissional:
-
+    
+  st.markdown("#### ✂️ Agendamento ####")
   # --- Cole a partir daqui no lugar do seu bloco de agendamento ---
 
   if "comprovante_wa" not in st.session_state:
@@ -345,7 +344,7 @@ if not modo_profissional:
 
 else:
 # === TELA EXCLUSIVA DO PROFISSIONAL (?admin=1) =================================================================================================
-
+  st.markdown("#### ✂️ Gerenciamento Agendamento ####")
   if "logado" not in st.session_state:
     st.session_state.logado = False
 
