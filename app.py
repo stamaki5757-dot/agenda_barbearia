@@ -344,7 +344,7 @@ if not modo_profissional:
 
 else:
 # === TELA EXCLUSIVA DO PROFISSIONAL (?admin=1) =================================================================================================
-  st.markdown("###### ✂️ Consulta Cancelamento Agendamento ######")
+  st.markdown("###### ✂️ Consulta / Cancelamento  Agendamento ######")
   if "logado" not in st.session_state:
     st.session_state.logado = False
 
