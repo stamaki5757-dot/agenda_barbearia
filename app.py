@@ -9,14 +9,24 @@ import re
 from datetime import date
 from native_date import native_date_input
 
+# Diminue o espaço superior
+st.markdown("""
+    <style>
+        .block-container {
+            padding-top: 2.5rem;
+            padding-bottom: 1rem;
+        }
+    </style>
+""", unsafe_allow_html=True)
+
 
 st.set_page_config(
-    page_title="Agendamento Barbearia", page_icon="✂️", layout="centered"
+    page_title="Agendamento", page_icon="✂️", layout="centered"
 )
 
 # --- CONFIGURAÇÕES ---
-SENHA_BARBEIRO = "admin123"
-WHATSAPP_BARBEARIA = "5511"  # DDI + DDD + Número (somente números)
+SENHA_PROFISSIONAL = "admin123"
+WHATSAPP_ESTABELECIMENTO = "5511"  # DDI + DDD + Número (somente números)
 
 
 # --- CONEXÃO COM SUPABASE ---
@@ -44,19 +54,18 @@ def carregar_dados():
           "cliente",
           "telefone",
           "servico",
-          "barbeiro",
+          "profissional",
       ]
   )
 
-
-def salvar_agendamento(data, horario, cliente, telefone, servico, barbeiro):
+def salvar_agendamento(data, horario, cliente, telefone, servico, profissional):
   dados = {
       "data": str(data),
       "horario": horario,
       "cliente": cliente,
       "telefone": telefone,
       "servico": servico,
-      "barbeiro": barbeiro,
+      "profissional": profissional,
   }
   supabase.table("agendamentos").insert(dados).execute()
 
@@ -70,9 +79,9 @@ def cancelar_agendamento(id_agendamento):
 st.markdown("#### ✂️ Agendamento ####")
 
 # Verifica se "?admin=1" está na URL
-modo_barbeiro = st.query_params.get("admin") == "1"
+modo_profissional = st.query_params.get("admin") == "1"
 
-if not modo_barbeiro:
+if not modo_profissional:
 
   # --- Cole a partir daqui no lugar do seu bloco de agendamento ---
 
@@ -85,11 +94,21 @@ if not modo_barbeiro:
     st.session_state.input_telefone = ""
     st.session_state.limpar_campos = False
 
-  barbeiro = st.selectbox("Escolha o Profissional", ["João", "Verônica"])
-  servico = st.selectbox(
-      "Serviço",
-      ["Corte (R$ 40)", "Barba (R$ 30)", "Corte + Barba (R$ 60)"],
-  )
+#   profissional = st.selectbox("Escolha o Profissional", ["João", "Verônica"])
+#   servico = st.selectbox(
+#       "Serviço",
+#       ["Corte (R$ 40)", "Barba (R$ 30)", "Corte + Barba (R$ 60)"],
+#   )
+
+    servicos_por_profissional = {
+        "João": ["Corte", "Barba", "Corte + Barba"],
+        "Verônica": ["Corte Feminino", "Escova", "Hidratação"],
+        }
+
+    profissional = st.selectbox(
+        "Escolha o Profissional", list(servicos_por_profissional.keys())
+        )
+    servico = st.selectbox("Serviço", servicos_por_profissional[profissional])
 
   data = native_date_input(
       "Data", value=date.today(), min_value=date.today()
@@ -109,7 +128,7 @@ if not modo_barbeiro:
 
   if not df_atual.empty:
     ocupados = df_atual[
-        (df_atual["data"] == str(data)) & (df_atual["barbeiro"] == barbeiro)
+        (df_atual["data"] == str(data)) & (df_atual["profissional"] == profissional)
     ]["horario"].tolist()
   else:
     ocupados = []
@@ -145,18 +164,18 @@ if not modo_barbeiro:
               "Digite um WhatsApp válido com DDD (11 números, ex: 11999998888)."
           )
         else:
-            salvar_agendamento(data, horario, cliente.strip(), tel_limpo, servico, barbeiro)          
+            salvar_agendamento(data, horario, cliente.strip(), tel_limpo, servico, profissional)          
             data_formatada = data.strftime("%d/%m/%Y")
             st.success(f"Agendado para {data_formatada} às {horario}!")
             mensagem = (
                 "Olá! Acabei de agendar um horário:\n"
                 f"*Cliente:* {cliente}\n"
-                f"*Profissional:* {barbeiro}\n"
+                f"*Profissional:* {profissional}\n"
                 f"*Serviço:* {servico}\n"
                 f"*Data:* {data_formatada} às {horario}"
             )
             
-            link_wa = f"https://wa.me/{WHATSAPP_BARBEARIA}?text={urllib.parse.quote(mensagem)}"
+            link_wa = f"https://wa.me/{WHATSAPP_ESTABELECIMENTO}?text={urllib.parse.quote(mensagem)}"
 
             st.session_state.comprovante_wa = {
                 "texto": f"Agendado para {data_formatada} às {horario}!",
@@ -331,7 +350,7 @@ if not modo_barbeiro:
               st.rerun()
 
 else:
-# === TELA EXCLUSIVA DO BARBEIRO (?admin=1) =================================================================================================
+# === TELA EXCLUSIVA DO PROFISSIONAL (?admin=1) =================================================================================================
 
   if "logado" not in st.session_state:
     st.session_state.logado = False
@@ -339,7 +358,7 @@ else:
   if not st.session_state.logado:
     senha_digitada = st.text_input("Senha de acesso", type="password")
     if st.button("Entrar"):
-      if senha_digitada == SENHA_BARBEIRO:
+      if senha_digitada == SENHA_PROFISSIONAL:
         st.session_state.logado = True
         st.rerun()
       else:
@@ -357,18 +376,18 @@ else:
     if df_agenda.empty:
       st.info("Nenhum horário marcado de hoje em diante.")
     else:
-      # --- FILTRO POR BARBEIRO ---
-      filtro_barbeiro = st.selectbox(
+      # --- FILTRO POR PROFISSIONAL ---
+      filtro_profissional = st.selectbox(
           "Selecione o Profissional:",
           [" ", "João", "Verônica"],
           key="filtro_profissional_admin",
       )
 
-      if filtro_barbeiro != "":
-        df_agenda = df_agenda[df_agenda["barbeiro"] == filtro_barbeiro]
+      if filtro_profissional != "":
+        df_agenda = df_agenda[df_agenda["profissional"] == filtro_profissional]
 
       if df_agenda.empty:
-        st.info(f"Nenhum horário marcado para {filtro_barbeiro}.")
+        st.info(f"Nenhum horário marcado para {filtro_profissional}.")
       else:
         df_agenda = df_agenda.sort_values(by=["data", "horario"])
 
@@ -401,7 +420,7 @@ else:
 
         msg_lembrete = (
             f"Olá {dados_sel['cliente']}! Passando para confirmar seu horário "
-            f"no dia {dados_sel['data_br']} às {dados_sel['horario']} com {dados_sel['barbeiro']}."
+            f"no dia {dados_sel['data_br']} às {dados_sel['horario']} com {dados_sel['profissional']}."
         )
         link_cliente = f"https://wa.me/{tel_limpo}?text={urllib.parse.quote(msg_lembrete)}"
 
@@ -429,7 +448,7 @@ else:
               grupo[["horario",  "cliente", "servico"]].rename(
                   columns={
                       "horario": "Horário",
-                      #"barbeiro": "Profissional",
+                      #"profissional": "Profissional",
                       "cliente": "Cliente",
                       "servico": "Serviço",
                   }
