@@ -94,15 +94,15 @@ if not modo_profissional:
     st.session_state.input_telefone = ""
     st.session_state.limpar_campos = False
       
-    servicos_por_profissional = {
-        "João": ["Corte", "Barba", "Corte + Barba"],
-        "Verônica": ["Corte Feminino", "Escova", "Hidratação"],
-        }
+  servicos_por_profissional = {
+    "João": ["Corte", "Barba", "Corte + Barba"],
+    "Verônica": ["Corte Feminino", "Escova", "Hidratação"],
+    }
 
-    profissional = st.selectbox(
-        "Escolha o Profissional", list(servicos_por_profissional.keys())
-        )
-    servico = st.selectbox("Serviço", servicos_por_profissional[profissional])
+  profissional = st.selectbox(
+    "Escolha o Profissional", list(servicos_por_profissional.keys())
+    )
+  servico = st.selectbox("Serviço", servicos_por_profissional[profissional])
 
   data = native_date_input(
       "Data", value=date.today(), min_value=date.today()
