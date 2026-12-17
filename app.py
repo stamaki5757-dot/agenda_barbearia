@@ -93,13 +93,7 @@ if not modo_profissional:
     st.session_state.input_cliente = ""
     st.session_state.input_telefone = ""
     st.session_state.limpar_campos = False
-
-#   profissional = st.selectbox("Escolha o Profissional", ["João", "Verônica"])
-#   servico = st.selectbox(
-#       "Serviço",
-#       ["Corte (R$ 40)", "Barba (R$ 30)", "Corte + Barba (R$ 60)"],
-#   )
-
+      
     servicos_por_profissional = {
         "João": ["Corte", "Barba", "Corte + Barba"],
         "Verônica": ["Corte Feminino", "Escova", "Hidratação"],
